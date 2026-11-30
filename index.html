@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dino Valley</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0f14">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dino Valley">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<style>
+:root { --ground: #8cc56b; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ground); }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+#app { position: fixed; inset: 0; overflow: hidden; background: #a8dcff; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* a faint paper grain over everything, so the cut-outs look like real paper */
+#grain {
+  position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 1.4 -.25'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.fade { transition: opacity 30s ease-in-out; }
+.dino { cursor: pointer; }
+.label text { font-family: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif; font-weight: 600; }
+#hint {
+  position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; pointer-events: none;
+  font: 600 clamp(22px, 4.5vmin, 40px) 'Fredoka', 'Trebuchet MS', system-ui, sans-serif; color: #fffdf4;
+  text-shadow: 0 2px 0 rgba(60, 40, 20, .45); transition: opacity 1s; animation: bob 2.4s ease-in-out infinite;
+}
+@keyframes bob { 50% { transform: translateY(-6px); } }
+#ver {
+  position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  font: 12px 'Trebuchet MS', system-ui, sans-serif; color: #fffdf4; opacity: .55; pointer-events: none;
+  text-shadow: 0 1px 2px rgba(40, 30, 20, .9);
+}
+@media (prefers-reduced-motion: reduce) { #hint { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+<svg id="scene" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gDay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd8ff"/><stop offset=".75" stop-color="#d8f0ff"/><stop offset="1" stop-color="#fff1d2"/></linearGradient>
+    <linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1434"/><stop offset="1" stop-color="#36407c"/></linearGradient>
+    <linearGradient id="gDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a7a" stop-opacity=".2"/><stop offset=".7" stop-color="#ffab6b" stop-opacity=".85"/><stop offset="1" stop-color="#ffd37a"/></linearGradient>
+    <filter id="paper" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#3a2a1a" flood-opacity=".3"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <radialGradient id="gGlow"><stop offset="0" stop-color="#fffbb0"/><stop offset=".4" stop-color="#f6ff7a" stop-opacity=".7"/><stop offset="1" stop-color="#f6ff7a" stop-opacity="0"/></radialGradient>
+  </defs>
+
+  <!-- the sky -->
+  <rect width="1400" height="900" fill="url(#gDay)"/>
+  <rect id="nightSky" class="fade" width="1400" height="900" fill="url(#gNight)" opacity="0"/>
+  <rect id="dusk" width="1400" height="900" fill="url(#gDusk)" opacity="0"/>
+  <g id="stars" class="fade" opacity="0"></g>
+  <g id="rainbow" opacity="0" style="transition: opacity 6s">
+    <g fill="none" stroke-width="16" opacity=".75">
+      <path d="M300 620 A400 400 0 0 1 1100 620" stroke="#ff6f6f"/><path d="M316 620 A384 384 0 0 1 1084 620" stroke="#ffad5c"/>
+      <path d="M332 620 A368 368 0 0 1 1068 620" stroke="#ffe066"/><path d="M348 620 A352 352 0 0 1 1052 620" stroke="#7bd67b"/>
+      <path d="M364 620 A336 336 0 0 1 1036 620" stroke="#6cb6ff"/><path d="M380 620 A320 320 0 0 1 1020 620" stroke="#a88cf0"/>
+    </g>
+  </g>
+  <g id="sun" filter="url(#paper)"><circle r="46" fill="#ffd447"/><circle r="34" fill="#ffe27a"/></g>
+  <g id="moon" filter="url(#paper)" opacity="0"><circle r="36" fill="#fdf6d6"/><circle cx="-10" cy="-8" r="7" fill="#ece3bd"/><circle cx="12" cy="10" r="5" fill="#ece3bd"/></g>
+  <g id="clouds" class="fade" filter="url(#paper)"></g>
+  <g id="smoke"></g>
+
+  <!-- far mountains and the volcano (paper layers) -->
+  <g filter="url(#paper)">
+    <path d="M0 500 L70 450 L140 480 L230 395 L320 470 L400 430 L480 475 L560 445 L640 480 L720 455 L800 480 L880 440 L960 470 L1040 332 L1110 332 L1190 470 L1260 430 L1330 460 L1400 440 L1400 900 L0 900 Z" fill="#aab6db"/>
+    <path d="M230 395 L262 425 L248 430 L224 415 L200 422 Z M880 440 L905 458 L870 462 Z M1260 430 L1285 448 L1245 450 Z" fill="#f2f4fb"/>
+    <path d="M960 470 L1040 332 L1110 332 L1190 470 Z" fill="#9784ab"/>
+    <path d="M1040 332 L1110 332 L1100 344 L1086 338 L1072 348 L1058 338 L1050 344 Z" fill="#f2713f"/>
+    <path d="M1070 344 C1066 370 1080 380 1072 410 C1086 386 1078 366 1084 344 Z" fill="#f59a4a" opacity=".85"/>
+  </g>
+  <!-- rolling hills -->
+  <path filter="url(#paper)" d="M0 575 C140 520 300 540 420 575 C560 525 760 540 900 580 C1050 535 1250 540 1400 570 L1400 900 L0 900 Z" fill="#b5dd96"/>
+  <path filter="url(#paper)" d="M0 625 C180 585 330 600 470 630 C640 590 820 600 980 632 C1120 595 1290 600 1400 620 L1400 900 L0 900 Z" fill="#a1d382"/>
+
+  <!-- trees: tall ones for the Brachiosaurus, cycads and ferns -->
+  <g id="trees" filter="url(#paper)"></g>
+
+  <!-- the lake -->
+  <g filter="url(#paper)">
+    <ellipse cx="700" cy="668" rx="256" ry="38" fill="#e9dca6"/>
+    <ellipse cx="700" cy="666" rx="240" ry="30" fill="#62bfe0"/>
+    <ellipse cx="700" cy="662" rx="200" ry="18" fill="#86d3ec"/>
+  </g>
+  <g id="ripples"></g>
+
+  <!-- the meadow -->
+  <path filter="url(#paper)" d="M0 690 C200 680 380 700 480 700 C620 706 800 704 940 700 C1100 690 1260 684 1400 690 L1400 900 L0 900 Z" fill="#9fd47c"/>
+  <g id="lane-back"></g>
+  <path filter="url(#paper)" d="M0 770 C220 752 460 776 700 766 C940 756 1180 774 1400 760 L1400 900 L0 900 Z" fill="#8cc56b"/>
+  <g id="flowers"></g>
+  <g id="lane-front"></g>
+  <g id="front-deco" filter="url(#paper)"></g>
+
+  <!-- night falls over the land (not the sky, so the moon and stars stay bright) -->
+  <g id="nightLand" class="fade" opacity="0" fill="#0b1440"><path d="M0 500 L70 450 L140 480 L230 395 L320 470 L400 430 L480 475 L560 445 L640 480 L720 455 L800 480 L880 440 L960 470 L1040 332 L1110 332 L1190 470 L1260 430 L1330 460 L1400 440 L1400 900 L0 900 Z"/></g>
+  <g id="fireflies" class="fade" opacity="0"></g>
+  <g id="lane-sky"></g>
+  <g id="fx"></g>
+  <g id="rain" opacity="0" style="transition: opacity 4s"></g>
+  <g id="labels"></g>
+</svg>
+<div id="grain"></div>
+<div id="hint">Tap a dinosaur!</div>
+<div id="ver">v1 · Nov 30</div>
+</div>
+
+<script src="nosleep.min.js"></script>
+<script src="dinos.js"></script>
+<script>
+(() => {
+'use strict';
+const NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
+const svg = $('#scene');
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+// ---------- which part of the picture is on screen (the scene is cropped to fit the screen) ----------
+let V = { x0: 0, x1: 1400, y0: 0 };
+function measure() {
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return;   // not on screen yet: keep the last answer
+  const s = Math.max(r.width / 1400, r.height / 900);
+  const vw = r.width / s, vh = r.height / s;
+  V = { x0: (1400 - vw) / 2, x1: (1400 + vw) / 2, y0: 900 - vh, s };
+}
+measure();
+addEventListener('resize', measure);
+
+// ---------- scenery ----------
+(function scenery() {
+  const trees = $('#trees');
+  // tall trees with big round canopies (a Brachiosaurus can reach these)
+  const tall = (x, h, c1, c2) => {
+    el('path', { d: `M${x - 9} 690 L${x - 6} ${690 - h} L${x + 6} ${690 - h} L${x + 9} 690 Z`, fill: '#8a5a3a' }, trees);
+    [[0, 0, 70, 46, c1], [-46, 26, 46, 32, c2], [44, 22, 50, 34, c2], [0, -30, 50, 34, c2], [-10, 6, 40, 26, c1]].forEach(([dx, dy, rx, ry, f]) => {
+      el('ellipse', { cx: x + dx, cy: 690 - h + dy, rx, ry, fill: f }, trees);
+      el('ellipse', { cx: x + dx, cy: 690 - h + dy, rx, ry }, $('#nightLand'));   // so night reaches the treetops too
+    });
+  };
+  // cycads: a stumpy trunk with a spray of long fronds
+  const cycad = (x, h, s) => {
+    el('path', { d: `M${x - 12 * s} 700 L${x - 9 * s} ${700 - h} L${x + 9 * s} ${700 - h} L${x + 12 * s} 700 Z`, fill: '#a0703f' }, trees);
+    for (let i = 0; i < 7; i++) {
+      const a = (-160 + i * 23) * Math.PI / 180, L = 70 * s;
+      const tx = x + Math.cos(a) * L, ty = 700 - h + Math.sin(a) * L * .8;
+      el('path', { d: `M${x} ${700 - h} Q${(x + tx) / 2} ${ty - 22 * s} ${tx} ${ty} Q${(x + tx) / 2} ${ty - 6 * s} ${x} ${700 - h + 8}`, fill: i % 2 ? '#4e9a45' : '#62ad52' }, trees);
+    }
+  };
+  tall(160, 300, '#4f9a4a', '#62b05a'); tall(1250, 320, '#4f9a4a', '#5aa652'); tall(905, 270, '#5aa652', '#6dba60');
+  cycad(330, 60, 1); cycad(1080, 70, 1.1); cycad(520, 40, .7);
+  // ferns and rocks along the bottom
+  const deco = $('#front-deco');
+  const fern = (x, y, s, flip) => {
+    for (let i = 0; i < 5; i++) {
+      const a = (-150 + i * 30) * Math.PI / 180, L = 80 * s;
+      const tx = x + Math.cos(a) * L * (flip ? -1 : 1), ty = y + Math.sin(a) * L;
+      el('path', { d: `M${x} ${y} Q${(x + tx) / 2 - 10} ${(y + ty) / 2 - 20} ${tx} ${ty} Q${(x + tx) / 2 + 6} ${(y + ty) / 2} ${x} ${y}`, fill: i % 2 ? '#3f8a3c' : '#4f9e48' }, deco);
+    }
+  };
+  fern(40, 905, 1.6); fern(1370, 905, 1.6, true); fern(250, 910, 1); fern(1150, 910, 1.1, true);
+  el('ellipse', { cx: 410, cy: 892, rx: 50, ry: 22, fill: '#9a9aa8' }, deco); el('ellipse', { cx: 400, cy: 884, rx: 30, ry: 10, fill: '#b4b4c2' }, deco);
+  el('ellipse', { cx: 1010, cy: 896, rx: 40, ry: 18, fill: '#9a9aa8' }, deco);
+  // stars
+  const stars = $('#stars');
+  for (let i = 0; i < 70; i++) el('circle', { cx: rnd(0, 1400), cy: rnd(10, 430), r: rnd(1.2, 2.6), fill: '#fffbe6', opacity: rnd(.5, 1) }, stars);
+  // clouds (paper puffs), drifting slowly
+  const clouds = $('#clouds');
+  window.__clouds = [0, 1, 2, 3].map(i => {
+    const g = el('g', {}, clouds), s = rnd(.7, 1.2);
+    [[0, 0, 60, 26], [-40, 8, 40, 20], [42, 6, 44, 22], [6, -18, 38, 26]].forEach(([dx, dy, rx, ry]) => el('ellipse', { cx: dx * s, cy: dy * s, rx: rx * s, ry: ry * s, fill: '#fffdf6' }, g));
+    return { g, x: rnd(0, 1400), y: rnd(70, 300), v: rnd(4, 9) };
+  });
+  // fireflies
+  const ff = $('#fireflies');
+  window.__ff = Array.from({ length: 16 }, () => ({ g: el('circle', { r: 9, fill: 'url(#gGlow)' }, ff), x: rnd(0, 1400), y: rnd(560, 880), a: rnd(0, 6), p: rnd(0, 6) }));
+  // rain
+  const rain = $('#rain');
+  for (let i = 0; i < 90; i++) {
+    const l = el('line', { x1: 0, y1: 0, x2: -6, y2: 26, stroke: '#cfe8ff', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .7 }, rain);
+    l.style.animation = `fall ${rnd(.6, .9).toFixed(2)}s linear ${(-rnd(0, 1)).toFixed(2)}s infinite`;
+    l.setAttribute('transform', `translate(${rnd(0, 1440)} 0)`);
+    l.style.transformBox = 'fill-box';
+  }
+  const st = document.createElement('style');
+  st.textContent = '@keyframes fall { from { translate: 0 -40px; } to { translate: -40px 940px; } }';
+  document.head.appendChild(st);
+})();
+
+// ---------- sound ----------
+let ac;
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+function audio() {
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    ac.master = ac.createGain(); ac.master.gain.value = .85; ac.master.connect(ac.destination);
+  }
+  if (ac.state !== 'running' && document.visibilityState !== 'hidden') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  return ac;
+}
+const unlock = () => { const a = audio(); if (!a) return; try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.master); s.start(0); } catch (e) {} };
+['touchend', 'pointerup', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+const running = () => ac && ac.state === 'running';
+
+function tone(f1, f2, dur, { type = 'sine', vol = .2, delay = 0, attack = .02, filter = 0, q = 1, vib = 0, vibHz = 6 } = {}) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+  if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur + .05); }
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.setValueAtTime(vol, t + Math.max(attack, dur * .6)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  let n = o;
+  if (filter) { const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = filter; f.Q.value = q; n = o.connect(f); }
+  n.connect(g).connect(a.master); o.start(t); o.stop(t + dur + .05);
+}
+let nz;
+function noise(dur, f1, f2, { type = 'bandpass', q = 1, vol = .2, delay = 0, attack = .01 } = {}) {
+  const a = audio(); if (!a) return;
+  if (!nz) { nz = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime + delay, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = nz; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(attack, dur * .8)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(a.master); s.start(t, Math.random()); s.stop(t + dur + .05);
+}
+// friendly dinosaur voices, all made up from simple sounds (nothing scary)
+const CALL = {
+  trex: () => { tone(130, 80, 1.3, { type: 'sawtooth', vol: .16, filter: 420, q: 1.2, vib: 6, vibHz: 9, attack: .15 }); noise(1.2, 700, 250, { vol: .12, attack: .2 }); return 1.4; },
+  triceratops: () => { noise(.35, 900, 300, { type: 'lowpass', vol: .2 }); tone(110, 90, .5, { type: 'sawtooth', vol: .12, filter: 350, delay: .3 }); noise(.3, 800, 300, { type: 'lowpass', vol: .16, delay: .75 }); return 1.1; },
+  stegosaurus: () => { tone(95, 80, .9, { type: 'triangle', vol: .2, vib: 3, vibHz: 4, attack: .2 }); tone(190, 160, .9, { type: 'sine', vol: .06, attack: .2 }); return 1; },
+  brachiosaurus: () => { tone(70, 58, 1.8, { type: 'sine', vol: .26, vib: 2, vibHz: 3, attack: .4 }); tone(140, 118, 1.8, { type: 'triangle', vol: .08, attack: .4 }); return 1.9; },
+  ankylosaurus: () => { tone(85, 70, .7, { type: 'sawtooth', vol: .12, filter: 300, vib: 10, vibHz: 16 }); return .8; },
+  parasaurolophus: () => { tone(230, 205, 1.1, { type: 'sawtooth', vol: .14, filter: 620, q: 5, vib: 4, vibHz: 5, attack: .08 }); tone(232, 206, 1, { type: 'sawtooth', vol: .05, filter: 620, q: 5, delay: 1.4, attack: .1 }); return 1.3; },
+  pteranodon: () => { tone(1100, 700, .35, { type: 'sawtooth', vol: .07, filter: 1400, q: 3 }); tone(1150, 760, .3, { type: 'sawtooth', vol: .06, filter: 1400, q: 3, delay: .4 }); return .8; },
+  velociraptor: () => { [0, .14, .28].forEach(d => tone(900, 1300, .1, { type: 'square', vol: .05, filter: 1500, q: 3, delay: d })); return .5; },
+  spinosaurus: () => { tone(110, 80, 1, { type: 'sawtooth', vol: .14, filter: 380, vib: 12, vibHz: 14, attack: .1 }); return 1.1; },
+  diplodocus: () => { tone(80, 120, .7, { type: 'sine', vol: .24, attack: .2 }); tone(120, 70, .9, { type: 'sine', vol: .22, delay: .7, attack: .1 }); return 1.7; },
+  pachycephalosaurus: () => { tone(400, 300, .08, { type: 'triangle', vol: .3, attack: .003 }); noise(.08, 1500, 600, { vol: .25, attack: .002 }); tone(300, 240, .25, { type: 'square', vol: .04, filter: 700, delay: .15 }); return .5; },
+  baby: () => { tone(900, 1500, .12, { vol: .12 }); tone(950, 1600, .12, { vol: .12, delay: .18 }); return .4; },
+};
+const stompSound = (k, delay = 0) => { tone(65, 40, .18, { vol: .14 * k, attack: .005, delay }); noise(.12, 300, 120, { type: 'lowpass', vol: .08 * k, delay }); };
+
+// recorded voice clips (audio/dino_<key>.mp3) and the music
+const clips = {}, loading = {};
+function loadClip(k) {
+  if (clips[k]) return Promise.resolve(clips[k]);
+  if (!loading[k]) {
+    const a = audio();
+    loading[k] = !a ? Promise.resolve(null) : fetch(`audio/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((res, rej) => a.decodeAudioData(b, res, rej))).then(b => (clips[k] = b)).catch(() => null);
+  }
+  return loading[k];
+}
+let voiceSrc = null;
+const stopVoice = () => { if (voiceSrc) { try { voiceSrc.stop(); } catch (e) {} voiceSrc = null; } };
+async function say(k, delay = 0) {
+  stopVoice();
+  const a = audio(); if (!a) return 0;
+  const buf = await loadClip(k); if (!buf) return 0;
+  const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .7;
+  s.buffer = buf; s.connect(g).connect(a.master); s.start(a.currentTime + delay); voiceSrc = s;
+  return buf.duration + delay;
+}
+Object.keys(DINOS).forEach(k => loadClip('dino_' + k));
+
+// background music: a soft loop that starts with the first tap and dips while the narrator talks
+const MUSIC_LOOP = 16 * 4 * 60 / 70, MUSIC_VOL = .09, MUSIC_DUCK = .045;
+let musicGain = null, musicSrc = null, musicWasOn = false;
+function startMusic() {
+  const a = audio(); if (!a || musicSrc) return;
+  musicSrc = 'loading';
+  loadClip('music_valley').then(buf => {
+    if (!buf) { musicSrc = null; return; }
+    musicGain = a.createGain(); musicGain.gain.setValueAtTime(.0001, a.currentTime); musicGain.gain.exponentialRampToValueAtTime(MUSIC_VOL, a.currentTime + 3);
+    musicGain.connect(a.master);
+    const s = a.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = .3; s.loopEnd = .3 + MUSIC_LOOP;
+    s.connect(musicGain); s.start(0, .3); musicSrc = s;
+  });
+}
+function duck(on) {
+  if (!musicGain) return;
+  const g = musicGain.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(on ? MUSIC_DUCK : MUSIC_VOL, t + (on ? .3 : 1.5));
+}
+// everything goes quiet when the app is in the background
+const hush = () => {
+  stopVoice();
+  if (musicSrc && musicSrc !== 'loading') { try { musicSrc.stop(); } catch (e) {} try { musicGain.disconnect(); } catch (e) {} musicSrc = null; musicGain = null; musicWasOn = true; }
+  if (ac && ac.state === 'running') { try { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hush();
+  else { audio(); if (musicWasOn) { musicWasOn = false; startMusic(); } }
+});
+addEventListener('pagehide', hush);
+
+// keep the screen awake while he's watching (released after 20 minutes with no taps)
+(function () {
+  let lock = null, video = null, idle;
+  const native = async () => { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => (lock = null)); } } catch (e) {} };
+  const sleep = () => { try { lock && lock.release(); } catch (e) {} lock = null; try { video && video.disable(); } catch (e) {} };
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const wake = () => {
+    clearTimeout(idle); idle = setTimeout(sleep, 20 * 60 * 1000);
+    native();
+    if (iOS && window.NoSleep) {
+      if (!video) { const wl = Object.getOwnPropertyDescriptor(Navigator.prototype, 'wakeLock'); try { if (wl) delete Navigator.prototype.wakeLock; video = new NoSleep(); } finally { if (wl) Object.defineProperty(Navigator.prototype, 'wakeLock', wl); } }
+      const paused = !video.isEnabled || (video.noSleepVideo && video.noSleepVideo.paused);
+      if (paused) { try { const p = video.enable(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    }
+  };
+  ['pointerup', 'touchend', 'click'].forEach(ev => document.addEventListener(ev, wake, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && lock === null && idle) native(); });
+})();
+// Android: true full screen on a tap
+const ANDROID = /Android/i.test(navigator.userAgent);
+document.addEventListener('pointerup', () => {
+  const r = document.documentElement;
+  if (!ANDROID || document.fullscreenElement || !document.fullscreenEnabled || !r.requestFullscreen) return;
+  try { const p = r.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}, { capture: true, passive: true });
+
+// ---------- night and day: 5 minutes each, the sun and moon cross the sky ----------
+const DAY_MS = 5 * 60 * 1000;
+let isNight = Math.random() < .5, phaseStart = performance.now(), turning = -1;
+const fadeEls = ['#nightSky', '#stars', '#nightLand', '#fireflies'].map($);
+function setNight(instant) {
+  const cl = $('#clouds'); cl.setAttribute('opacity', isNight ? .3 : 1);
+  fadeEls.forEach(e => { if (instant) e.style.transition = 'none'; e.setAttribute('opacity', isNight ? (e.id === 'nightLand' ? .48 : 1) : 0); if (instant) requestAnimationFrame(() => requestAnimationFrame(() => (e.style.transition = ''))); });
+}
+setNight(true);
+function turnDayNight(now) {
+  isNight = !isNight; phaseStart = now; turning = now; setNight(false);
+  if (running()) [784, 1047, 1319, 1568].forEach((f, i) => tone(isNight ? f * 1.2 / (1 + i * .25) : f, isNight ? f * 1.2 / (1 + i * .25) : f, .5, { type: 'triangle', vol: .04, delay: i * .3 }));
+  if (isNight) stopRain();
+}
+function skyTick(now) {
+  const p = Math.min(1, (now - phaseStart) / DAY_MS);
+  // the body that's out travels left to right in an arc; the other is below the horizon
+  const x = V.x0 + 70 + p * (V.x1 - V.x0 - 140), y = 470 - 360 * Math.sin(Math.PI * p);
+  const sun = $('#sun'), moon = $('#moon');
+  const up = isNight ? moon : sun, down = isNight ? sun : moon;
+  up.setAttribute('transform', `translate(${x} ${y})`); up.setAttribute('opacity', 1);
+  // the one going down sinks behind the mountains on the right during the turn
+  const tt = turning > 0 ? (now - turning) / 30000 : 1;
+  if (tt < 1) { down.setAttribute('transform', `translate(${V.x1 - 70} ${470 + 140 * tt})`); down.setAttribute('opacity', 1); }
+  else down.setAttribute('opacity', 0);
+  $('#dusk').setAttribute('opacity', tt < 1 ? Math.sin(Math.PI * tt) * .9 : 0);
+  if (p >= 1) turnDayNight(now);
+}
+
+// ---------- weather: now and then a gentle shower, then a rainbow ----------
+let rainUntil = 0, nextRain = performance.now() + rnd(150, 300) * 1000, rainNoise = null;
+function startRain(now) {
+  rainUntil = now + 35000; $('#rain').setAttribute('opacity', 1);
+  if (running() && !rainNoise) {
+    const a = audio(), s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    if (!nz) noise(.01, 100, 100, { vol: .0001 });
+    s.buffer = nz; s.loop = true; f.type = 'lowpass'; f.frequency.value = 1800; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.05, a.currentTime + 3);
+    s.connect(f).connect(g).connect(a.master); s.start(); rainNoise = { s, g };
+  }
+}
+function stopRain() {
+  rainUntil = 0; $('#rain').setAttribute('opacity', 0);
+  if (rainNoise) { const { s, g } = rainNoise; const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 3); s.stop(t + 3.1); rainNoise = null; }
+}
+function weatherTick(now) {
+  if (!rainUntil && now > nextRain && !isNight) startRain(now);
+  if (rainUntil && now > rainUntil) {
+    stopRain(); nextRain = now + rnd(240, 420) * 1000;
+    if (!isNight) { $('#rainbow').setAttribute('opacity', .9); setTimeout(() => $('#rainbow').setAttribute('opacity', 0), 45000); }
+  }
+}
+
+// ---------- little moving things: clouds, fireflies, volcano puffs, lake ripples, birds ----------
+const fx = $('#fx');
+let nextPuff = 0, nextBird = performance.now() + 4000, nextCricket = 0;
+function ambientTick(now, dt) {
+  window.__clouds.forEach(c => { c.x += c.v * dt; if (c.x > 1520) c.x = -120; c.g.setAttribute('transform', `translate(${c.x} ${c.y})`); });
+  if (isNight) window.__ff.forEach(f => {
+    f.a += dt * rnd(-1.5, 1.5); f.x += Math.cos(f.a) * 14 * dt; f.y += Math.sin(f.a) * 10 * dt;
+    if (f.y < 560) f.a = Math.PI / 2; if (f.y > 890) f.a = -Math.PI / 2;
+    f.x = (f.x + 1400) % 1400;
+    f.g.setAttribute('cx', f.x.toFixed(1)); f.g.setAttribute('cy', f.y.toFixed(1));
+    f.g.setAttribute('opacity', (.35 + .65 * Math.max(0, Math.sin(now / 700 + f.p))).toFixed(2));
+  });
+  if (now > nextPuff) { nextPuff = now + rnd(5000, 11000); puff(1075, 330, rnd(14, 22), '#d9d3e3', 7000, -60, rnd(-10, 25)); }
+  if (running()) {
+    if (!isNight && now > nextBird) { nextBird = now + rnd(5000, 13000); const f = rnd(2600, 3600); [0, .12, .24].slice(0, 1 + Math.floor(Math.random() * 3)).forEach(d => tone(f, f * 1.25, .08, { vol: .025, delay: d })); }
+    if (isNight && now > nextCricket) { nextCricket = now + rnd(1800, 4000); for (let i = 0; i < 6; i++) tone(4400, 4400, .025, { vol: .01, delay: i * .06 }); }
+  }
+}
+// a puff of smoke or dust that drifts and fades
+function puff(x, y, r, fill, ms, vy = -40, vx = 0, layer = $('#smoke')) {
+  const c = el('circle', { cx: x, cy: y, r, fill, opacity: .9 }, layer);
+  const t0 = performance.now();
+  (function step() {
+    const k = (performance.now() - t0) / ms; if (k >= 1) { c.remove(); return; }
+    c.setAttribute('cx', x + vx * k * ms / 1000); c.setAttribute('cy', y + vy * k * ms / 1000);
+    c.setAttribute('r', r * (1 + k * 1.4)); c.setAttribute('opacity', (.9 * (1 - k)).toFixed(2));
+    requestAnimationFrame(step);
+  })();
+}
+function ripple(x, y) {
+  const e = el('ellipse', { cx: x, cy: y, rx: 6, ry: 2, fill: 'none', stroke: '#e6f8ff', 'stroke-width': 2.5, opacity: .9 }, $('#ripples'));
+  const t0 = performance.now();
+  (function step() {
+    const k = (performance.now() - t0) / 1600; if (k >= 1) { e.remove(); return; }
+    e.setAttribute('rx', 6 + 40 * k); e.setAttribute('ry', 2 + 7 * k); e.setAttribute('opacity', (.9 * (1 - k)).toFixed(2));
+    requestAnimationFrame(step);
+  })();
+}
+
+// ---------- the dinosaurs ----------
+const LANES = { back: { y: 712, s: .74, g: $('#lane-back') }, front: { y: 838, s: 1, g: $('#lane-front') }, sky: { y: 0, s: .8, g: $('#lane-sky') } };
+const LAKE = { x0: 480, x1: 920, y: 668 };
+const TREES = [160, 905, 1250];
+const live = [];
+let lastSpawn = 0, nextGap = 1500, talker = null;
+
+// shuffle bag: every dinosaur visits before any comes again (saved between visits)
+const SAVE = 'dinovalley.v1';
+let save = {}; try { save = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) {}
+const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} };
+function nextKind() {
+  const keys = Object.keys(DINOS), here = new Set(live.map(d => d.key));
+  let bag = (save.bag || []).filter(k => DINOS[k]);
+  if (!bag.length) { bag = keys.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[bag.length - 1] === save.last) bag.unshift(bag.pop()); }
+  // take the last one in the bag that isn't already out (and only one big long-neck at a time)
+  const bigOut = live.some(d => d.def.big);
+  for (let i = bag.length - 1; i >= 0; i--) {
+    const k = bag[i];
+    if (here.has(k) || (bigOut && DINOS[k].big)) continue;
+    bag.splice(i, 1); save.bag = bag; save.last = k; persist(); return k;
+  }
+  return null;
+}
+
+function rig(root) {
+  const parts = {};
+  root.querySelectorAll('[data-p]').forEach(g => { const [ox, oy] = g.dataset.o.split(' ').map(Number); parts[g.dataset.p] = { g, ox, oy }; });
+  return parts;
+}
+
+function spawn(key, now) {
+  const def = DINOS[key], lane = LANES[def.lane], fromLeft = Math.random() < .5;
+  const g = el('g', { class: 'dino', filter: 'url(#paper)' }, lane.g);
+  g.dataset.dino = key; g.innerHTML = def.svg;
+  const d = { key, def, g, lane, parts: rig(g), lids: [...g.querySelectorAll('.lid')], s: lane.s * (def.baby ? 1.3 : 1),   // the baby is drawn a bit bigger, so small fingers can tap it
+    dir: fromLeft ? 1 : -1, x: 0, y: lane.y, yOff: 0, phase: rnd(0, 6), t0: now, state: 'in', st: now, special: 0, blinkAt: now + rnd(1500, 4000) };
+  const half = def.w * d.s / 2 + 30;
+  d.x = fromLeft ? V.x0 - half : V.x1 + half;
+  // where it stops to do its thing
+  if (def.lake) d.tx = rnd(Math.max(LAKE.x0 + 60, V.x0 + 120), Math.min(LAKE.x1 - 60, V.x1 - 120));
+  else if (key === 'brachiosaurus') {
+    const vis = TREES.filter(t => t > V.x0 + 80 && t < V.x1 - 80);
+    // stop with its head by a tree (the head is about 56 in front of its middle)
+    d.tx = vis.length ? pick(vis) - (fromLeft ? 1 : -1) * 56 : rnd(V.x0 + 150, V.x1 - 150);
+  } else d.tx = rnd(V.x0 + half * .7, V.x1 - half * .7);
+  if (def.kind === 'fly') { d.y = rnd(150, 260); d.flyY = d.y; d.tx = rnd(LAKE.x0 + 80, LAKE.x1 - 80); }
+  if (def.baby) {
+    d.x = d.tx = rnd(Math.max(V.x0 + 90, 150), Math.min(V.x1 - 90, 1250));
+    d.nest = el('g', { filter: 'url(#paper)', transform: `translate(${d.x} ${lane.y + 6})` }, lane.g);
+    d.nest.innerHTML = def.nest; d.nestParts = rig(d.nest); d.state = 'egg'; d.yOff = 30; d.nest.style.opacity = 0;
+    d.nest.style.transition = 'opacity 1s'; requestAnimationFrame(() => (d.nest.style.opacity = 1));
+    d.g.style.display = 'none';
+  }
+  live.push(d);
+  return d;
+}
+
+// ---------- what each dinosaur does ----------
+// angles: positive turns a left-facing part UP (head up, tail up, jaw closed); negative turns it down
+const ACT = {
+  trex: { dur: 5.5, f(d, t, A) { if (t > 1.2 && t < 3.6) { const k = Math.sin(Math.PI * (t - 1.2) / 2.4); A.head = 14 * k; A.jaw = -24 * k; if (!d.yawned) { d.yawned = 1; if (running()) tone(160, 90, 1.6, { type: 'sine', vol: .08, attack: .4 }); } } } },
+  triceratops: { dur: 7, f(d, t, A) { const k = Math.min(1, t / .8, (7 - t) / .8); A.head = -24 * k + (k > .9 ? Math.sin(t * 6) * 2 : 0); if (k > .9 && Math.random() < .03) ripple(d.x - 130 * d.s * d.dir, LAKE.y + 6); } },
+  stegosaurus: { dur: 6.5, f(d, t, A) { const k = Math.min(1, t / .8, (6.5 - t) / .8); A.head = -16 * k + Math.sin(t * 9) * 3 * k; A.tail = Math.sin(t * 2.2) * 10; } },
+  brachiosaurus: { dur: 7.5, f(d, t, A) { const k = Math.min(1, t / 1.5, (7.5 - t) / 1.5); A.neck = 8 * k; A.head = Math.sin(t * 7) * 4 * k; if (k > .9 && Math.random() < .04) leaf(d); } },
+  ankylosaurus: { dur: 10, f(d, t, A) { const k = Math.min(1, t / 1, (10 - t) / 1); d.yOff = 18 * k; A.head = -8 * k; A.tail = -6 * k; d.sleep = k > .8; if (d.sleep && Math.random() < .015) zzz(d); } },
+  parasaurolophus: { dur: 4.5, f(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 3)); A.head = 22 * k; if (t > .5 && !d.honked) { d.honked = 1; if (running()) CALL.parasaurolophus(); } } },
+  velociraptor: { dur: 3.2, f(d, t, A) { A.head = [0, 10, -6, 8, 0][Math.floor(t * 2.2) % 5]; d.yOff = -Math.abs(Math.sin(t * 6)) * 10 * (t > 1.8 ? 1 : 0); } },
+  spinosaurus: { dur: 5.5, f(d, t, A) {
+    if (t < 2) { const k = Math.min(1, t / 1); A.head = -26 * k; A.jaw = -18 * k; }
+    else if (t < 2.4) { A.head = -26; A.jaw = -18 + 18 * (t - 2) / .4; if (!d.caught) { d.caught = 1; d.g.querySelectorAll('.fish').forEach(f => (f.style.display = '')); ripple(d.x - 150 * d.s * d.dir, LAKE.y + 4); if (running()) noise(.2, 2000, 600, { vol: .12 }); } }
+    else { const k = Math.max(0, 1 - (t - 2.4) / 1.2); A.head = -26 * k + 10 * (1 - k); }
+  } },
+  diplodocus: { dur: 6, f(d, t, A) { const k = Math.min(1, t / 1.2, (6 - t) / 1.2); A.neck = -6 * k; A.head = -10 * k; A.tail = Math.sin(t * 1.6) * 6; if (t > 3 && t < 3.2) blink(d); } },
+  pachycephalosaurus: { dur: 4, f(d, t, A) { if (t > .6 && t < 2.6) { const k = (t - .6) % .66 / .66; A.head = -20 * Math.sin(Math.PI * k); if (k < .05 && !d['b' + Math.floor((t - .6) / .66)]) { d['b' + Math.floor((t - .6) / .66)] = 1; stars(d); if (running()) CALL.pachycephalosaurus(); } } } },
+};
+const SPECIAL = {
+  trex(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 2)); A.head = 16 * k; A.jaw = -28 * k; if (t > .3 && t < 1.5) shake = 3 * k; },
+  triceratops(d, t, A) { A.head = Math.sin(t * 14) * 8 * Math.max(0, 1 - t / 1.5); A.fN = t < 1 ? -18 * Math.sin(Math.PI * t) : 0; },
+  stegosaurus(d, t, A) { A.tail = Math.sin(t * 8) * 22 * Math.max(0, 1 - t / 2); A.head = 8 * Math.sin(Math.PI * Math.min(1, t / 2)); },
+  brachiosaurus(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 2.5)); A.neck = 10 * k; A.head = Math.sin(t * 5) * 8 * k; },
+  ankylosaurus(d, t, A) { A.tail = Math.sin(t * 7) * 26 * Math.max(0, 1 - t / 2); },
+  parasaurolophus(d, t, A) { A.head = 22 * Math.sin(Math.PI * Math.min(1, t / 2)); },
+  velociraptor(d, t, A) { d.yOff = -Math.abs(Math.sin(t * 5)) * 26 * (t < 1.9 ? 1 : 0); A.tail = Math.sin(t * 10) * 10; },
+  spinosaurus(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 2)); A.head = 12 * k; A.jaw = -24 * k; },
+  diplodocus(d, t, A) { A.tail = Math.sin(t * 5) * 14 * Math.max(0, 1 - t / 3); A.neck = 6 * Math.sin(Math.PI * Math.min(1, t / 2.5)); },
+  pachycephalosaurus(d, t, A) { A.head = Math.sin(t * 12) * 10 * Math.max(0, 1 - t / 1.5); d.yOff = -Math.abs(Math.sin(t * 6)) * 12 * (t < 1 ? 1 : 0); },
+  pteranodon(d, t, A) { d.flapFast = t < 2; },
+  baby(d, t, A) { d.yOff = -Math.abs(Math.sin(t * 6)) * 16 * (t < 1.6 ? 1 : 0); A.head = Math.sin(t * 8) * 8 * (t < 1.6 ? 1 : 0); },
+};
+let shake = 0;
+function blink(d) { d.lids.forEach(l => (l.style.display = '')); setTimeout(() => d.lids.forEach(l => (l.style.display = 'none')), 140); }
+function zzz(d) {
+  const t = el('text', { x: d.x - 90 * d.s * d.dir, y: d.y - 70 * d.s, 'font-size': 26, fill: '#fffdf4', 'font-family': 'Fredoka, sans-serif', 'font-weight': 600 }, fx);
+  t.textContent = 'z'; const t0 = performance.now(), x = +t.getAttribute('x'), y = +t.getAttribute('y');
+  (function step() { const k = (performance.now() - t0) / 2500; if (k >= 1) { t.remove(); return; } t.setAttribute('x', x + 20 * k); t.setAttribute('y', y - 50 * k); t.setAttribute('opacity', (1 - k).toFixed(2)); requestAnimationFrame(step); })();
+  if (running()) noise(1.2, 300, 200, { type: 'lowpass', vol: .04, attack: .5 });
+}
+function leaf(d) {
+  const x = d.x - rnd(40, 80) * d.s * d.dir, y = d.y - 380 * d.s;
+  const p = el('ellipse', { cx: 0, cy: 0, rx: 7, ry: 3.5, fill: pick(['#5aa652', '#6dba60', '#4f9a4a']) }, fx);
+  const t0 = performance.now(), sway = rnd(0, 6);
+  (function step() { const k = (performance.now() - t0) / 3500; if (k >= 1) { p.remove(); return; } p.setAttribute('transform', `translate(${x + Math.sin(k * 8 + sway) * 14} ${y + k * (d.y - y - 10)}) rotate(${k * 300})`); p.setAttribute('opacity', (1 - k * k).toFixed(2)); requestAnimationFrame(step); })();
+}
+function stars(d) {
+  const cx = d.x - 70 * d.s * d.dir, cy = d.y - 150 * d.s;
+  for (let i = 0; i < 4; i++) {
+    const s = el('path', { d: 'M0 -9 L2.5 -2.5 L9 0 L2.5 2.5 L0 9 L-2.5 2.5 L-9 0 L-2.5 -2.5 Z', fill: '#ffe066' }, fx);
+    const a = i * Math.PI / 2 + .4, t0 = performance.now();
+    (function step() { const k = (performance.now() - t0) / 700; if (k >= 1) { s.remove(); return; } s.setAttribute('transform', `translate(${cx + Math.cos(a) * 30 * k} ${cy + Math.sin(a) * 30 * k}) scale(${1 - k * .5})`); s.setAttribute('opacity', (1 - k).toFixed(2)); requestAnimationFrame(step); })();
+  }
+}
+
+// walking: legs swing in turn, the body bobs, the tail sways
+const LEGS = { biped: [['legN', 0], ['legF', Math.PI]], quad: [['fN', 0], ['bF', 0], ['fF', Math.PI], ['bN', Math.PI]] };
+function pose(d, now, dt, moving) {
+  const def = d.def, A = {};
+  if (def.kind === 'fly') {
+    d.phase += dt * (d.flapFast ? 14 : 7);
+    A.wingN = Math.sin(d.phase); A.wingF = Math.sin(d.phase + .3) * .9; A.head = Math.sin(d.phase * .5) * 3;   // wings: 1 = up, -1 = down
+    return A;
+  }
+  if (moving) {
+    const step = def.quick ? 6 : def.kind === 'biped' ? 4.2 : 3.4;
+    const before = Math.sin(d.phase);
+    d.phase += dt * step * (def.speed / 50) * (d.def.baby ? 1.6 : 1);
+    (LEGS[def.kind] || []).forEach(([p, o]) => (A[p] = Math.sin(d.phase + o) * (def.kind === 'biped' ? 20 : 15)));
+    if (A.arm === undefined) A.arm = Math.sin(d.phase) * 8;
+    A.tail = Math.sin(d.phase * .5) * 5; A.head = (A.head || 0) + Math.sin(d.phase * 2) * 1.5;
+    d.yOff = (d.state === 'special' ? d.yOff : 0) - Math.abs(Math.sin(d.phase)) * 3 * (def.stomp + .4);
+    // footfalls: a soft thump for the big ones (and a tiny camera shake for the T. rex)
+    if (def.stomp >= .6 && Math.sign(before) !== Math.sign(Math.sin(d.phase)) && running() && d.x > V.x0 - 50 && d.x < V.x1 + 50) {
+      stompSound(def.stomp * (def.lane === 'back' ? .6 : 1));
+      if (d.key === 'trex') shake = Math.max(shake, 1.6);
+    }
+  } else A.tail = Math.sin(now / 900 + d.t0) * 3;
+  return A;
+}
+function apply(d, A) {
+  for (const k in d.parts) {
+    const p = d.parts[k], a = A[k] || 0;
+    if (k.startsWith('wing')) { const v = A[k] === undefined ? 1 : A[k]; p.g.setAttribute('transform', `translate(${p.ox} ${p.oy}) scale(1 ${v.toFixed(3)}) translate(${-p.ox} ${-p.oy})`); continue; }
+    p.g.setAttribute('transform', a ? `rotate(${a.toFixed(2)} ${p.ox} ${p.oy})` : '');
+  }
+  const flip = d.dir > 0 ? -1 : 1;   // drawn facing left; walking right means flipping
+  d.g.setAttribute('transform', `translate(${d.x.toFixed(1)} ${(d.y + (d.yOff || 0)).toFixed(1)}) scale(${(d.s * flip).toFixed(3)} ${d.s})`);
+}
+
+function tick(now, dt) {
+  // keep two or three dinosaurs around, arriving one at a time
+  const ground = live.filter(d => d.def.kind !== 'fly').length;
+  if (now - lastSpawn > nextGap && ground < 3 && live.length < 4) {
+    const k = nextKind();
+    if (k) { spawn(k, now); lastSpawn = now; nextGap = ground < 1 ? rnd(2500, 5000) : rnd(9000, 18000); }
+  }
+  for (const d of live.slice()) {
+    const def = d.def; let moving = false, A;
+    if (d.state === 'special') {
+      const t = (now - d.st) / 1000;
+      A = pose(d, now, dt, false); SPECIAL[d.key] && SPECIAL[d.key](d, t, A);
+      if (def.kind === 'fly') { d.x += d.dir * def.speed * .6 * dt; A = Object.assign(pose(d, now, dt, false), A); }
+      if (t > 2.6) { d.state = d.prev; d.st = now - d.prevT; d.yOff = 0; d.flapFast = false; }
+    } else if (def.kind === 'fly') {
+      // glide across, dip down to the lake to catch a fish, then climb away
+      d.x += d.dir * def.speed * dt;
+      const k = (d.x - d.tx) / 240;
+      const dip = Math.exp(-k * k);
+      d.y = d.flyY + (LAKE.y - 30 - d.flyY) * dip;
+      if (dip > .97 && !d.caught) { d.caught = 1; d.g.querySelectorAll('.fish').forEach(f => (f.style.display = '')); ripple(d.x, LAKE.y); if (running()) noise(.2, 2000, 600, { vol: .1 }); }
+      A = pose(d, now, dt, true); A.head = (A.head || 0) - dip * 10;
+      if ((d.dir > 0 && d.x > V.x1 + 200) || (d.dir < 0 && d.x < V.x0 - 200)) { remove(d); continue; }
+    } else if (def.baby && d.state !== 'out') {
+      A = pose(d, now, dt, false);
+      const t = (now - d.st) / 1000, N = d.nestParts;
+      if (d.state === 'egg') { N.eggTop.g.setAttribute('transform', ''); if (t > 1.2) { d.state = 'wobble'; d.st = now; } }
+      else if (d.state === 'wobble') {
+        const w = Math.sin(t * 14) * 8 * (Math.floor(t / .8) % 2 ? 0 : 1);
+        d.nest.querySelectorAll('[data-p="eggTop"],[data-p="eggBot"]').forEach(g => g.setAttribute('transform', `rotate(${w.toFixed(1)} 0 0)`));
+        if (t > 3.2) { d.state = 'crack'; d.st = now; d.nest.querySelector('.crack').style.display = ''; if (running()) noise(.08, 3000, 1500, { vol: .15 }); }
+      } else if (d.state === 'crack') {
+        d.nest.querySelectorAll('[data-p="eggBot"]').forEach(g => g.setAttribute('transform', ''));
+        if (t > 1) { d.state = 'hatch'; d.st = now; d.g.style.display = ''; d.lane.g.insertBefore(d.g, d.nest); if (running()) { noise(.15, 2500, 900, { vol: .18 }); CALL.baby(); } }
+      } else if (d.state === 'hatch') {
+        const k = Math.min(1, t / .6);
+        N.eggTop.g.setAttribute('transform', `translate(${-40 * k} ${-40 * k + 60 * k * k}) rotate(${-70 * k} 0 -40)`);
+        d.yOff = 30 - 28 * k; A.head = Math.sin(t * 4) * 6;
+        if (t > 2.6) { d.state = 'hop'; d.st = now; d.lane.g.appendChild(d.g); }
+      } else if (d.state === 'hop') {
+        const k = Math.min(1, t / .7);
+        d.x = d.tx + d.dir * 70 * k; d.yOff = 18 * (1 - k) - Math.sin(Math.PI * k) * 40;
+        if (k >= 1) { d.state = 'out'; d.st = now; d.yOff = 0; setTimeout(() => { if (d.nest) { d.nest.style.transition = 'opacity 3s'; d.nest.style.opacity = 0; setTimeout(() => d.nest.remove(), 3200); } }, 12000); }
+      }
+    } else if (d.state === 'in') {
+      const dx = d.tx - d.x;
+      if (Math.abs(dx) < 3) { d.state = ACT[d.key] ? 'act' : 'out'; d.st = now; }
+      else { d.dir = Math.sign(dx); d.x += d.dir * Math.min(Math.abs(dx), def.speed * dt); moving = true; }
+      A = pose(d, now, dt, moving);
+    } else if (d.state === 'act') {
+      const t = (now - d.st) / 1000;
+      A = pose(d, now, dt, false); ACT[d.key].f(d, t, A);
+      if (t > ACT[d.key].dur) { d.state = 'out'; d.st = now; d.yOff = 0; d.sleep = false; }
+    } else { // out: keep walking the same way until off screen
+      d.x += d.dir * def.speed * dt; A = pose(d, now, dt, true);
+      const half = def.w * d.s / 2 + 40;
+      if ((d.dir > 0 && d.x > V.x1 + half) || (d.dir < 0 && d.x < V.x0 - half)) { remove(d); continue; }
+    }
+    // blink now and then (and keep eyes shut while napping)
+    if (d.sleep) d.lids.forEach(l => (l.style.display = ''));
+    else if (now > d.blinkAt) { d.blinkAt = now + rnd(2500, 6000); blink(d); }
+    apply(d, A);
+  }
+  // keep the back lane in front-to-back order isn't needed; but sort so big ones are behind small ones
+  if (shake > .05) { svg.style.transform = `translate(${rnd(-shake, shake).toFixed(1)}px, ${rnd(-shake, shake).toFixed(1)}px)`; shake *= .85; }
+  else if (svg.style.transform) { svg.style.transform = ''; shake = 0; }
+}
+function remove(d) { d.g.remove(); if (d.nest && d.state !== 'out') d.nest.remove(); live.splice(live.indexOf(d), 1); if (talker === d) talker = null; }
+
+// ---------- tapping ----------
+const hint = $('#hint');
+function toScene(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+function label(d, text, ms) {
+  const lb = el('g', { class: 'label', opacity: 0 }, $('#labels'));
+  const t = el('text', { 'font-size': 40, 'text-anchor': 'middle', fill: '#4a3520' }, lb); t.textContent = text;
+  const w = text.length * 21 + 40;
+  lb.insertBefore(el('rect', { x: -w / 2, y: -36, width: w, height: 52, rx: 14, fill: '#fffaf0', filter: 'url(#paper)' }), t);
+  t.setAttribute('y', 4);
+  const place = () => lb.setAttribute('transform', `translate(${Math.min(Math.max(d.x, V.x0 + w / 2 + 10), V.x1 - w / 2 - 10)} ${Math.max(V.y0 + 50, d.def.kind === 'fly' ? d.y - 60 : d.y - d.def.h * d.s - 30)})`);
+  place(); lb.style.transition = 'opacity .3s'; requestAnimationFrame(() => lb.setAttribute('opacity', 1));
+  const iv = setInterval(place, 50);
+  setTimeout(() => { lb.setAttribute('opacity', 0); setTimeout(() => { clearInterval(iv); lb.remove(); }, 400); }, ms);
+}
+function flower(x, y) {
+  const flowers = $('#flowers');
+  if (flowers.childNodes.length > 24) flowers.firstChild.remove();
+  const s = y < 770 ? .7 : 1, c = pick(['#ff8fb0', '#ffd24d', '#b28cff', '#ff9a5c', '#7fd0ff']);
+  const g = el('g', { filter: 'url(#paper)' }, flowers);
+  el('path', { d: 'M0 0 Q-3 -14 0 -28', stroke: '#4f9a45', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
+  el('path', { d: 'M0 -10 Q-12 -16 -14 -8 Q-8 -4 0 -10 Z', fill: '#5aa652' }, g);
+  for (let i = 0; i < 5; i++) el('ellipse', { cx: 0, cy: -9, rx: 6, ry: 9, fill: c, transform: `translate(0 -28) rotate(${i * 72})` }, g);
+  el('circle', { cx: 0, cy: -28, r: 5, fill: '#fff3b0' }, g);
+  const t0 = performance.now();
+  (function grow() { const k = Math.min(1, (performance.now() - t0) / 500); const e = 1 - Math.pow(1 - k, 3); g.setAttribute('transform', `translate(${x} ${y}) scale(${(s * e * (1 + .15 * Math.sin(Math.PI * k))).toFixed(3)})`); if (k < 1) requestAnimationFrame(grow); })();
+  setTimeout(() => { g.style.transition = 'opacity 2s'; g.style.opacity = 0; setTimeout(() => g.remove(), 2100); }, 40000);
+  if (running()) { tone(880, 1320, .12, { type: 'triangle', vol: .06 }); tone(1320, 1760, .12, { type: 'triangle', vol: .04, delay: .08 }); }
+}
+function sparkle(x, y) {
+  for (let i = 0; i < 5; i++) {
+    const s = el('path', { d: 'M0 -7 L2 -2 L7 0 L2 2 L0 7 L-2 2 L-7 0 L-2 -2 Z', fill: '#fff6c0' }, fx);
+    const a = rnd(0, 6.3), r = rnd(20, 45), t0 = performance.now();
+    (function step() { const k = (performance.now() - t0) / 800; if (k >= 1) { s.remove(); return; } s.setAttribute('transform', `translate(${x + Math.cos(a) * r * k} ${y + Math.sin(a) * r * k}) scale(${1 - k * .6})`); s.setAttribute('opacity', (1 - k).toFixed(2)); requestAnimationFrame(step); })();
+  }
+  if (running()) tone(1568, 2093, .2, { type: 'triangle', vol: .04 });
+}
+svg.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  audio(); startMusic();
+  hint.style.opacity = 0;
+  const p = toScene(e);
+  const hitEl = e.target.closest && e.target.closest('.dino');
+  const d = hitEl && live.find(o => o.g === hitEl);
+  if (d && !talker && !(d.def.baby && d.state !== 'out' && d.state !== 'hop')) {
+    // tapped a dinosaur: it makes its sound, does its special move, and the narrator says its name and a fact
+    talker = d;
+    if (d.state !== 'special') { d.prev = d.state; d.prevT = now0() - d.st; }
+    d.state = 'special'; d.st = now0();
+    const len = (CALL[d.key] || (() => .5))();
+    duck(true);
+    say('dino_' + d.key, len + .2).then(sec => {
+      label(d, d.def.name, Math.max(2500, (sec || 2) * 1000 + 300));
+      setTimeout(() => { if (talker === d) talker = null; duck(false); }, Math.max(1800, (sec || 0) * 1000));
+    });
+    return;
+  }
+  if (p.y > 690) { flower(p.x, p.y); puff(p.x, p.y - 4, 10, '#e9dcb8', 900, -20, 0, fx); }
+  else if (p.y > 630 && p.x > LAKE.x0 && p.x < LAKE.x1) { ripple(p.x, Math.max(650, p.y)); if (running()) tone(500, 1000, .1, { vol: .08 }); }
+  else sparkle(p.x, p.y);
+});
+const now0 = () => performance.now();
+
+// ---------- the main loop ----------
+let last = performance.now(), measured = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (now - measured > 1000) { measured = now; measure(); }
+  skyTick(now); weatherTick(now); ambientTick(now, dt); tick(now, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__dino = { live, spawn, DINOS, turn: () => turnDayNight(performance.now()), rain: () => startRain(performance.now()) };
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  // Like Sharp Marks and Sharp Lists: check GitHub for a newer version every time the app opens.
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {}));
+  // A new version arrived: switch now if nobody has tapped yet, otherwise next time the app is in the background.
+  const hadWorker = !!navigator.serviceWorker.controller;
+  let ready = false;
+  const reload = () => { if (!window.__reloaded) { window.__reloaded = true; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadWorker) return;
+    if (document.getElementById('hint').style.opacity !== '0' || document.visibilityState === 'hidden') reload(); else ready = true;
+  });
+  document.addEventListener('visibilitychange', () => { if (ready && document.visibilityState === 'hidden') reload(); });
+}
+</script>
+</body>
+</html>
