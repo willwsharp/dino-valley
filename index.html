@@ -20,13 +20,27 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ground); }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
 #app { position: fixed; inset: 0; overflow: hidden; background: #a8dcff; }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The scene is a stack of layers that all line up. Layers that never change ("still") are drawn once
+   and then just shown; only the layers with moving things are redrawn each frame. */
+#stage { position: absolute; inset: 0; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.still { will-change: transform; }
+.dino { pointer-events: visiblePainted; }
 /* a faint paper grain over everything, so the cut-outs look like real paper */
 #grain {
-  position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: multiply;
+  position: absolute; inset: 0; pointer-events: none; opacity: .35; will-change: transform;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 1.4 -.25'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .fade { transition: opacity 30s ease-in-out; }
+#nightLand { will-change: opacity; }
+/* rain: one tile of raindrops sliding down, which the iPad can do without redrawing anything */
+#rain {
+  position: absolute; left: 0; right: 0; top: -160px; height: calc(100% + 160px); pointer-events: none; opacity: 0; transition: opacity 4s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg stroke='%23d8ecff' stroke-width='2.2' stroke-linecap='round' opacity='.75'%3E%3Cpath d='M20 10 l-4 18 M70 40 l-4 18 M120 5 l-4 18 M45 90 l-4 18 M100 110 l-4 18 M150 70 l-4 18 M10 130 l-4 18 M135 140 l-4 18'/%3E%3C/g%3E%3C/svg%3E");
+  will-change: transform; animation: rainfall .55s linear infinite paused;
+}
+#rain.on { opacity: 1; animation-play-state: running; }
+@keyframes rainfall { to { transform: translate(-36px, 160px); } }
 .dino { cursor: pointer; }
 .label text { font-family: 'Fredoka', 'Trebuchet MS', system-ui, sans-serif; font-weight: 600; }
 #hint {
@@ -45,7 +59,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 </head>
 <body>
 <div id="app">
-<svg id="scene" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+<div id="stage">
+<svg class="layer" id="scene" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="gDay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd8ff"/><stop offset=".75" stop-color="#d8f0ff"/><stop offset="1" stop-color="#fff1d2"/></linearGradient>
     <linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1434"/><stop offset="1" stop-color="#36407c"/></linearGradient>
@@ -67,10 +82,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
       <path d="M364 620 A336 336 0 0 1 1036 620" stroke="#6cb6ff"/><path d="M380 620 A320 320 0 0 1 1020 620" stroke="#a88cf0"/>
     </g>
   </g>
-  <g id="sun" filter="url(#paper)"><circle r="46" fill="#ffd447"/><circle r="34" fill="#ffe27a"/></g>
-  <g id="moon" filter="url(#paper)" opacity="0"><circle r="36" fill="#fdf6d6"/><circle cx="-10" cy="-8" r="7" fill="#ece3bd"/><circle cx="12" cy="10" r="5" fill="#ece3bd"/></g>
-  <g id="clouds" class="fade" filter="url(#paper)"></g>
+  <g id="sun"><circle r="46" fill="#ffd447"/><circle r="34" fill="#ffe27a"/></g>
+  <g id="moon" opacity="0"><circle r="36" fill="#fdf6d6"/><circle cx="-10" cy="-8" r="7" fill="#ece3bd"/><circle cx="12" cy="10" r="5" fill="#ece3bd"/></g>
+  <g id="clouds" class="fade"></g>
   <g id="smoke"></g>
+</svg>
+<svg class="layer still" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
 
   <!-- far mountains and the volcano (paper layers) -->
   <g filter="url(#paper)">
@@ -93,27 +110,38 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
     <ellipse cx="700" cy="666" rx="240" ry="30" fill="#62bfe0"/>
     <ellipse cx="700" cy="662" rx="200" ry="18" fill="#86d3ec"/>
   </g>
-  <g id="ripples"></g>
 
   <!-- the meadow -->
   <path filter="url(#paper)" d="M0 690 C200 680 380 700 480 700 C620 706 800 704 940 700 C1100 690 1260 684 1400 690 L1400 900 L0 900 Z" fill="#9fd47c"/>
+</svg>
+<svg class="layer" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+  <g id="ripples"></g>
   <g id="lane-back"></g>
+</svg>
+<svg class="layer still" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
   <path filter="url(#paper)" d="M0 770 C220 752 460 776 700 766 C940 756 1180 774 1400 760 L1400 900 L0 900 Z" fill="#8cc56b"/>
+</svg>
+<svg class="layer" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
   <g id="flowers"></g>
   <g id="lane-front"></g>
+</svg>
+<svg class="layer still" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
   <g id="front-deco" filter="url(#paper)"></g>
+</svg>
 
   <!-- night falls over the land (not the sky, so the moon and stars stay bright) -->
-  <g id="nightLand" class="fade" opacity="0" fill="#0b1440"><path d="M0 500 L70 450 L140 480 L230 395 L320 470 L400 430 L480 475 L560 445 L640 480 L720 455 L800 480 L880 440 L960 470 L1040 332 L1110 332 L1190 470 L1260 430 L1330 460 L1400 440 L1400 900 L0 900 Z"/></g>
+<svg class="layer fade" id="nightLand" opacity="0" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><g id="nightShapes" fill="#0b1440"><path d="M0 500 L70 450 L140 480 L230 395 L320 470 L400 430 L480 475 L560 445 L640 480 L720 455 L800 480 L880 440 L960 470 L1040 332 L1110 332 L1190 470 L1260 430 L1330 460 L1400 440 L1400 900 L0 900 Z"/></g></svg>
+<svg class="layer" viewBox="0 0 1400 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
   <g id="fireflies" class="fade" opacity="0"></g>
   <g id="lane-sky"></g>
   <g id="fx"></g>
-  <g id="rain" opacity="0" style="transition: opacity 4s"></g>
   <g id="labels"></g>
 </svg>
+<div id="rain"></div>
+</div>
 <div id="grain"></div>
 <div id="hint">Tap a dinosaur!</div>
-<div id="ver">v1 · Nov 30</div>
+<div id="ver">v2 · Nov 30</div>
 </div>
 
 <script src="nosleep.min.js"></script>
@@ -153,7 +181,7 @@ addEventListener('resize', measure);
     el('path', { d: `M${x - 9} 690 L${x - 6} ${690 - h} L${x + 6} ${690 - h} L${x + 9} 690 Z`, fill: '#8a5a3a' }, trees);
     [[0, 0, 70, 46, c1], [-46, 26, 46, 32, c2], [44, 22, 50, 34, c2], [0, -30, 50, 34, c2], [-10, 6, 40, 26, c1]].forEach(([dx, dy, rx, ry, f]) => {
       el('ellipse', { cx: x + dx, cy: 690 - h + dy, rx, ry, fill: f }, trees);
-      el('ellipse', { cx: x + dx, cy: 690 - h + dy, rx, ry }, $('#nightLand'));   // so night reaches the treetops too
+      el('ellipse', { cx: x + dx, cy: 690 - h + dy, rx, ry }, $('#nightShapes'));   // so night reaches the treetops too
     });
   };
   // cycads: a stumpy trunk with a spray of long fronds
@@ -192,17 +220,6 @@ addEventListener('resize', measure);
   // fireflies
   const ff = $('#fireflies');
   window.__ff = Array.from({ length: 16 }, () => ({ g: el('circle', { r: 9, fill: 'url(#gGlow)' }, ff), x: rnd(0, 1400), y: rnd(560, 880), a: rnd(0, 6), p: rnd(0, 6) }));
-  // rain
-  const rain = $('#rain');
-  for (let i = 0; i < 90; i++) {
-    const l = el('line', { x1: 0, y1: 0, x2: -6, y2: 26, stroke: '#cfe8ff', 'stroke-width': 2.4, 'stroke-linecap': 'round', opacity: .7 }, rain);
-    l.style.animation = `fall ${rnd(.6, .9).toFixed(2)}s linear ${(-rnd(0, 1)).toFixed(2)}s infinite`;
-    l.setAttribute('transform', `translate(${rnd(0, 1440)} 0)`);
-    l.style.transformBox = 'fill-box';
-  }
-  const st = document.createElement('style');
-  st.textContent = '@keyframes fall { from { translate: 0 -40px; } to { translate: -40px 940px; } }';
-  document.head.appendChild(st);
 })();
 
 // ---------- sound ----------
@@ -369,7 +386,7 @@ function skyTick(now) {
 // ---------- weather: now and then a gentle shower, then a rainbow ----------
 let rainUntil = 0, nextRain = performance.now() + rnd(150, 300) * 1000, rainNoise = null;
 function startRain(now) {
-  rainUntil = now + 35000; $('#rain').setAttribute('opacity', 1);
+  rainUntil = now + 35000; $('#rain').classList.add('on');
   if (running() && !rainNoise) {
     const a = audio(), s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
     if (!nz) noise(.01, 100, 100, { vol: .0001 });
@@ -378,7 +395,7 @@ function startRain(now) {
   }
 }
 function stopRain() {
-  rainUntil = 0; $('#rain').setAttribute('opacity', 0);
+  rainUntil = 0; $('#rain').classList.remove('on');
   if (rainNoise) { const { s, g } = rainNoise; const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 3); s.stop(t + 3.1); rainNoise = null; }
 }
 function weatherTick(now) {
@@ -461,8 +478,8 @@ function rig(root) {
 
 function spawn(key, now) {
   const def = DINOS[key], lane = LANES[def.lane], fromLeft = Math.random() < .5;
-  const g = el('g', { class: 'dino', filter: 'url(#paper)' }, lane.g);
-  g.dataset.dino = key; g.innerHTML = def.svg;
+  const g = el('g', { class: 'dino' }, lane.g);
+  g.dataset.dino = key; g.innerHTML = (def.kind === 'fly' ? '' : `<ellipse cx="10" cy="-2" rx="${def.w * .3}" ry="9" fill="#3d5a24" opacity=".18"/>`) + def.svg;
   const d = { key, def, g, lane, parts: rig(g), lids: [...g.querySelectorAll('.lid')], s: lane.s * (def.baby ? 1.3 : 1),   // the baby is drawn a bit bigger, so small fingers can tap it
     dir: fromLeft ? 1 : -1, x: 0, y: lane.y, yOff: 0, phase: rnd(0, 6), t0: now, state: 'in', st: now, special: 0, blinkAt: now + rnd(1500, 4000) };
   const half = def.w * d.s / 2 + 30;
@@ -477,7 +494,7 @@ function spawn(key, now) {
   if (def.kind === 'fly') { d.y = rnd(150, 260); d.flyY = d.y; d.tx = rnd(LAKE.x0 + 80, LAKE.x1 - 80); }
   if (def.baby) {
     d.x = d.tx = rnd(Math.max(V.x0 + 90, 150), Math.min(V.x1 - 90, 1250));
-    d.nest = el('g', { filter: 'url(#paper)', transform: `translate(${d.x} ${lane.y + 6})` }, lane.g);
+    d.nest = el('g', { transform: `translate(${d.x} ${lane.y + 6})` }, lane.g);
     d.nest.innerHTML = def.nest; d.nestParts = rig(d.nest); d.state = 'egg'; d.yOff = 30; d.nest.style.opacity = 0;
     d.nest.style.transition = 'opacity 1s'; requestAnimationFrame(() => (d.nest.style.opacity = 1));
     d.g.style.display = 'none';
@@ -640,8 +657,8 @@ function tick(now, dt) {
     apply(d, A);
   }
   // keep the back lane in front-to-back order isn't needed; but sort so big ones are behind small ones
-  if (shake > .05) { svg.style.transform = `translate(${rnd(-shake, shake).toFixed(1)}px, ${rnd(-shake, shake).toFixed(1)}px)`; shake *= .85; }
-  else if (svg.style.transform) { svg.style.transform = ''; shake = 0; }
+  if (shake > .05) { $('#stage').style.transform = `translate(${rnd(-shake, shake).toFixed(1)}px, ${rnd(-shake, shake).toFixed(1)}px)`; shake *= .85; }
+  else if ($('#stage').style.transform) { $('#stage').style.transform = ''; shake = 0; }
 }
 function remove(d) { d.g.remove(); if (d.nest && d.state !== 'out') d.nest.remove(); live.splice(live.indexOf(d), 1); if (talker === d) talker = null; }
 
@@ -652,7 +669,7 @@ function label(d, text, ms) {
   const lb = el('g', { class: 'label', opacity: 0 }, $('#labels'));
   const t = el('text', { 'font-size': 40, 'text-anchor': 'middle', fill: '#4a3520' }, lb); t.textContent = text;
   const w = text.length * 21 + 40;
-  lb.insertBefore(el('rect', { x: -w / 2, y: -36, width: w, height: 52, rx: 14, fill: '#fffaf0', filter: 'url(#paper)' }), t);
+  lb.insertBefore(el('rect', { x: -w / 2, y: -36, width: w, height: 52, rx: 14, fill: '#fffaf0', stroke: '#e3d3b4', 'stroke-width': 3 }), t);
   t.setAttribute('y', 4);
   const place = () => lb.setAttribute('transform', `translate(${Math.min(Math.max(d.x, V.x0 + w / 2 + 10), V.x1 - w / 2 - 10)} ${Math.max(V.y0 + 50, d.def.kind === 'fly' ? d.y - 60 : d.y - d.def.h * d.s - 30)})`);
   place(); lb.style.transition = 'opacity .3s'; requestAnimationFrame(() => lb.setAttribute('opacity', 1));
@@ -663,7 +680,7 @@ function flower(x, y) {
   const flowers = $('#flowers');
   if (flowers.childNodes.length > 24) flowers.firstChild.remove();
   const s = y < 770 ? .7 : 1, c = pick(['#ff8fb0', '#ffd24d', '#b28cff', '#ff9a5c', '#7fd0ff']);
-  const g = el('g', { filter: 'url(#paper)' }, flowers);
+  const g = el('g', {}, flowers);
   el('path', { d: 'M0 0 Q-3 -14 0 -28', stroke: '#4f9a45', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
   el('path', { d: 'M0 -10 Q-12 -16 -14 -8 Q-8 -4 0 -10 Z', fill: '#5aa652' }, g);
   for (let i = 0; i < 5; i++) el('ellipse', { cx: 0, cy: -9, rx: 6, ry: 9, fill: c, transform: `translate(0 -28) rotate(${i * 72})` }, g);
@@ -681,7 +698,7 @@ function sparkle(x, y) {
   }
   if (running()) tone(1568, 2093, .2, { type: 'triangle', vol: .04 });
 }
-svg.addEventListener('pointerdown', e => {
+$('#app').addEventListener('pointerdown', e => {
   e.preventDefault();
   audio(); startMusic();
   hint.style.opacity = 0;
@@ -708,11 +725,12 @@ svg.addEventListener('pointerdown', e => {
 const now0 = () => performance.now();
 
 // ---------- the main loop ----------
-let last = performance.now(), measured = 0;
+let last = performance.now(), measured = 0, skyAt = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (now - measured > 1000) { measured = now; measure(); }
-  skyTick(now); weatherTick(now); ambientTick(now, dt); tick(now, dt);
+  if (now - skyAt > 100) { ambientTick(now, (now - skyAt) / 1000); skyTick(now); weatherTick(now); skyAt = now; }
+  tick(now, dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
