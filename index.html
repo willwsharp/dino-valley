@@ -141,7 +141,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 </div>
 <div id="grain"></div>
 <div id="hint">Tap a dinosaur!</div>
-<div id="ver">v3 · Nov 30</div>
+<div id="ver">v4 · Nov 30</div>
 </div>
 
 <script src="nosleep.min.js"></script>
@@ -270,7 +270,7 @@ const CALL = {
   spinosaurus: () => { tone(110, 80, 1, { type: 'sawtooth', vol: .14, filter: 380, vib: 12, vibHz: 14, attack: .1 }); return 1.1; },
   diplodocus: () => { tone(80, 120, .7, { type: 'sine', vol: .24, attack: .2 }); tone(120, 70, .9, { type: 'sine', vol: .22, delay: .7, attack: .1 }); return 1.7; },
   pachycephalosaurus: () => { tone(400, 300, .08, { type: 'triangle', vol: .3, attack: .003 }); noise(.08, 1500, 600, { vol: .25, attack: .002 }); tone(300, 240, .25, { type: 'square', vol: .04, filter: 700, delay: .15 }); return .5; },
-  baby: () => { tone(900, 1500, .12, { vol: .12 }); tone(950, 1600, .12, { vol: .12, delay: .18 }); return .4; },
+  baby: () => { [0, .16, .34].forEach(d => tone(3000, 2100, .09, { vol: .06, delay: d, attack: .005 })); return .5; },   // little chick peeps
 };
 const stompSound = (k, delay = 0) => { tone(65, 40, .18, { vol: .14 * k, attack: .005, delay }); noise(.12, 300, 120, { type: 'lowpass', vol: .08 * k, delay }); };
 
@@ -296,6 +296,19 @@ async function say(k, delay = 0) {
   return buf.duration + delay;
 }
 Object.keys(DINOS).forEach(k => loadClip('dino_' + k));
+// Each dinosaur's call is a real animal recording, pitched to suit it (see tools/cut_calls.py and the
+// credits in README.md): the made-up sounds above are only a backup while a recording loads.
+const HAS_CALL = new Set(Object.keys(DINOS).filter(k => k !== 'baby'));
+HAS_CALL.forEach(k => loadClip('call_' + k));
+const bonk = () => { tone(400, 300, .08, { type: 'triangle', vol: .3, attack: .003 }); noise(.08, 1500, 600, { vol: .25, attack: .002 }); };
+function call(k) {
+  const buf = clips['call_' + k], a = audio();
+  if (k === 'pachycephalosaurus') bonk();
+  if (!buf || !a) return (CALL[k] || (() => .5))();
+  const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .35;
+  s.buffer = buf; s.connect(g).connect(a.master); s.start(a.currentTime + (k === 'pachycephalosaurus' ? .15 : 0));
+  return buf.duration;
+}
 
 // background music: a soft loop that starts with the first tap and dips while the narrator talks
 const MUSIC_LOOP = 16 * 4 * 60 / 70, MUSIC_VOL = .09, MUSIC_DUCK = .045;
@@ -511,7 +524,7 @@ const ACT = {
   stegosaurus: { dur: 6.5, f(d, t, A) { const k = Math.min(1, t / .8, (6.5 - t) / .8); A.head = -16 * k + Math.sin(t * 9) * 3 * k; A.tail = Math.sin(t * 2.2) * 10; } },
   brachiosaurus: { dur: 7.5, f(d, t, A) { const k = Math.min(1, t / 1.5, (7.5 - t) / 1.5); A.neck = 8 * k; A.head = Math.sin(t * 7) * 4 * k; if (k > .9 && Math.random() < .04) leaf(d); } },
   ankylosaurus: { dur: 10, f(d, t, A) { const k = Math.min(1, t / 1, (10 - t) / 1); d.yOff = 18 * k; A.head = -8 * k; A.tail = -6 * k; d.sleep = k > .8; if (d.sleep && Math.random() < .015) zzz(d); } },
-  parasaurolophus: { dur: 4.5, f(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 3)); A.head = 22 * k; if (t > .5 && !d.honked) { d.honked = 1; if (running()) CALL.parasaurolophus(); } } },
+  parasaurolophus: { dur: 4.5, f(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 3)); A.head = 22 * k; if (t > .5 && !d.honked) { d.honked = 1; if (running()) call('parasaurolophus'); } } },
   velociraptor: { dur: 3.2, f(d, t, A) { A.head = [0, 10, -6, 8, 0][Math.floor(t * 2.2) % 5]; d.yOff = -Math.abs(Math.sin(t * 6)) * 10 * (t > 1.8 ? 1 : 0); } },
   spinosaurus: { dur: 5.5, f(d, t, A) {
     if (t < 2) { const k = Math.min(1, t / 1); A.head = -26 * k; A.jaw = -18 * k; }
@@ -519,7 +532,7 @@ const ACT = {
     else { const k = Math.max(0, 1 - (t - 2.4) / 1.2); A.head = -26 * k + 10 * (1 - k); }
   } },
   diplodocus: { dur: 6, f(d, t, A) { const k = Math.min(1, t / 1.2, (6 - t) / 1.2); A.neck = -6 * k; A.head = -10 * k; A.tail = Math.sin(t * 1.6) * 6; if (t > 3 && t < 3.2) blink(d); } },
-  pachycephalosaurus: { dur: 4, f(d, t, A) { if (t > .6 && t < 2.6) { const k = (t - .6) % .66 / .66; A.head = -20 * Math.sin(Math.PI * k); if (k < .05 && !d['b' + Math.floor((t - .6) / .66)]) { d['b' + Math.floor((t - .6) / .66)] = 1; stars(d); if (running()) CALL.pachycephalosaurus(); } } } },
+  pachycephalosaurus: { dur: 4, f(d, t, A) { if (t > .6 && t < 2.6) { const k = (t - .6) % .66 / .66; A.head = -20 * Math.sin(Math.PI * k); if (k < .05 && !d['b' + Math.floor((t - .6) / .66)]) { d['b' + Math.floor((t - .6) / .66)] = 1; stars(d); if (running()) bonk(); } } } },
 };
 const SPECIAL = {
   trex(d, t, A) { const k = Math.sin(Math.PI * Math.min(1, t / 2)); A.head = 16 * k; A.jaw = -28 * k; if (t > .3 && t < 1.5) shake = 3 * k; },
@@ -734,7 +747,7 @@ $('#app').addEventListener('pointerdown', e => {
     talker = d;
     if (d.state !== 'special') { d.prev = d.state; d.prevT = now0() - d.st; }
     d.state = 'special'; d.st = now0();
-    const len = (CALL[d.key] || (() => .5))();
+    const len = call(d.key);
     duck(true);
     let shown = false;
     const show = sec => { if (!shown) { shown = true; label(d, Math.max(8000, (sec || 0) * 1000 + 500)); } };

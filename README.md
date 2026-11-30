@@ -37,4 +37,28 @@ After the first visit it works offline. Each time it opens, it checks for a newe
 
 Run `python tools/build.py` before committing. It updates the version number and the offline file list.
 
-`tools/` also holds the scripts that made the narrator clips (`gen_voice.py`) and the music (`make_music.py`). All the art, sounds and music were made for this game.
+`tools/` also holds the scripts that made the narrator clips (`gen_voice.py`), the dinosaur calls (`cut_calls.py`) and the music (`make_music.py`).
+
+## Credits
+
+Nobody knows what dinosaurs sounded like. Like film dinosaurs, each call here is a real animal recording from Wikimedia Commons, made deeper or higher to suit the dinosaur:
+
+- T. rex: American alligator bellow (public domain)
+- Brachiosaurus: elephant trumpeting, by தகவலுழவன் (CC0)
+- Triceratops: rhinoceros, by Zagzav12 (CC0)
+- Spinosaurus: hippopotamus, by Zagzav12 (CC0)
+- Stegosaurus: cow, by Gasybeaugosse2020 (CC0)
+- Diplodocus: humpback whale song, NOAA (public domain)
+- Parasaurolophus: Trumpeter Swan (XC96531), by Jonathon Jongsma, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- Velociraptor: Wild Turkey (XC136045), by Jonathon Jongsma, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- Ankylosaurus and Pachycephalosaurus: pig grunt, by erdie, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- Pteranodon: "Screaming Hawk", by PsychoBird, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+The calls were shortened, re-pitched and evened out in volume.
+
+Everything else was made for this game:
+
+- the art
+- the baby's peep and the other small sounds
+- the music
+- the narrator voice (Kokoro TTS)
