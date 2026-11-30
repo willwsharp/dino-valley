@@ -1,5 +1,5 @@
 // Dino Valley offline worker. Made by tools/build.py; the version changes when any game file changes.
-const CACHE = 'dino-valley-c20330b1b7';
+const CACHE = 'dino-valley-51a712bb91';
 const FILES = ["./", "index.html", "dinos.js", "nosleep.min.js", "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "audio/dino_ankylosaurus.mp3", "audio/dino_baby.mp3", "audio/dino_brachiosaurus.mp3", "audio/dino_diplodocus.mp3", "audio/dino_pachycephalosaurus.mp3", "audio/dino_parasaurolophus.mp3", "audio/dino_pteranodon.mp3", "audio/dino_spinosaurus.mp3", "audio/dino_stegosaurus.mp3", "audio/dino_trex.mp3", "audio/dino_triceratops.mp3", "audio/dino_velociraptor.mp3", "audio/music_valley.mp3"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

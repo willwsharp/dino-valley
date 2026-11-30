@@ -141,7 +141,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 </div>
 <div id="grain"></div>
 <div id="hint">Tap a dinosaur!</div>
-<div id="ver">v2 · Nov 30</div>
+<div id="ver">v3 · Nov 30</div>
 </div>
 
 <script src="nosleep.min.js"></script>
@@ -665,13 +665,37 @@ function remove(d) { d.g.remove(); if (d.nest && d.state !== 'out') d.nest.remov
 // ---------- tapping ----------
 const hint = $('#hint');
 function toScene(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
-function label(d, text, ms) {
+// the facts the narrator says, also written on the name card (same words as tools/gen_voice.py)
+const FACTS = {
+  trex: 'Tyrannosaurus rex had teeny tiny arms, but a great big head.',
+  triceratops: 'Its name means three-horned face.',
+  stegosaurus: 'It had big plates on its back, and spikes on its tail.',
+  brachiosaurus: 'It was so tall, it could eat leaves from the tops of the trees.',
+  ankylosaurus: 'It was covered in armor, with a club on the end of its tail.',
+  parasaurolophus: 'It could honk like a trumpet, through the crest on its head.',
+  pteranodon: 'It could fly, and it swooped down to catch fish.',
+  velociraptor: 'It was small and super fast, and covered in feathers.',
+  spinosaurus: 'It had a big sail on its back, and it loved to catch fish.',
+  diplodocus: 'It had a super long neck, and an even longer tail.',
+  pachycephalosaurus: 'It had a thick, hard dome on top of its head.',
+  baby: 'Dinosaurs hatched from eggs, just like birds do.',
+};
+// a paper card over the dinosaur: its name, and the fact underneath
+function label(d, ms) {
   const lb = el('g', { class: 'label', opacity: 0 }, $('#labels'));
-  const t = el('text', { 'font-size': 40, 'text-anchor': 'middle', fill: '#4a3520' }, lb); t.textContent = text;
-  const w = text.length * 21 + 40;
-  lb.insertBefore(el('rect', { x: -w / 2, y: -36, width: w, height: 52, rx: 14, fill: '#fffaf0', stroke: '#e3d3b4', 'stroke-width': 3 }), t);
-  t.setAttribute('y', 4);
-  const place = () => lb.setAttribute('transform', `translate(${Math.min(Math.max(d.x, V.x0 + w / 2 + 10), V.x1 - w / 2 - 10)} ${Math.max(V.y0 + 50, d.def.kind === 'fly' ? d.y - 60 : d.y - d.def.h * d.s - 30)})`);
+  const box = el('rect', { rx: 16, fill: '#fffaf0', stroke: '#e3d3b4', 'stroke-width': 3 }, lb);
+  const name = el('text', { 'font-size': 42, 'text-anchor': 'middle', fill: '#4a3520', y: 0 }, lb); name.textContent = d.def.name;
+  // wrap the fact into short lines
+  const words = (FACTS[d.key] || '').split(' '), lines = [''];
+  words.forEach(w => { if ((lines[lines.length - 1] + ' ' + w).trim().length > 26) lines.push(w); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim(); });
+  lines.filter(Boolean).forEach((ln, i) => { const t = el('text', { 'font-size': 27, 'text-anchor': 'middle', fill: '#6b5236', y: 40 + i * 33 }, lb); t.textContent = ln; });
+  const bb = lb.getBBox(), w = bb.width + 44, h = bb.height + 26;
+  box.setAttribute('x', -w / 2); box.setAttribute('y', bb.y - 13); box.setAttribute('width', w); box.setAttribute('height', h);
+  const place = () => {
+    const top = d.def.kind === 'fly' ? d.y - 70 : d.y - d.def.h * d.s - 30;
+    const y = Math.max(V.y0 + 20 - (bb.y - 13), top - (bb.y - 13 + h));   // the card sits above the dinosaur, kept on screen
+    lb.setAttribute('transform', `translate(${Math.min(Math.max(d.x, V.x0 + w / 2 + 10), V.x1 - w / 2 - 10)} ${y})`);
+  };
   place(); lb.style.transition = 'opacity .3s'; requestAnimationFrame(() => lb.setAttribute('opacity', 1));
   const iv = setInterval(place, 50);
   setTimeout(() => { lb.setAttribute('opacity', 0); setTimeout(() => { clearInterval(iv); lb.remove(); }, 400); }, ms);
@@ -712,8 +736,11 @@ $('#app').addEventListener('pointerdown', e => {
     d.state = 'special'; d.st = now0();
     const len = (CALL[d.key] || (() => .5))();
     duck(true);
+    let shown = false;
+    const show = sec => { if (!shown) { shown = true; label(d, Math.max(8000, (sec || 0) * 1000 + 500)); } };
+    setTimeout(() => show(0), 600);   // in case the voice is slow to start, the card still appears
     say('dino_' + d.key, len + .2).then(sec => {
-      label(d, d.def.name, Math.max(2500, (sec || 2) * 1000 + 300));
+      show(sec);
       setTimeout(() => { if (talker === d) talker = null; duck(false); }, Math.max(1800, (sec || 0) * 1000));
     });
     return;
